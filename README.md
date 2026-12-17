@@ -1,32 +1,43 @@
 # Smart water meter (prototype)
 
-A simulated water meter showing the data flow from device to dashboard.
+A simulated water meter showing the data flow from device to dashboard, including what happens when something fails. Built with AI assistance.
 
-    meter.py --MQTT (QoS 1)--> Mosquitto --> C# backend --> MongoDB --> dashboard
+## Architecture
 
-## Run (three terminals)
+```mermaid
+flowchart LR
+    M[Meter<br>Python, disk buffer] -- MQTT QoS 1 --> B[Mosquitto]
+    B --> A[C# backend<br>validation, leak rule]
+    A --> D[(MongoDB)]
+    A --> W[Web dashboard]
+```
+
+## Run
     docker compose up -d
-    cd backend/Api && LEAK_WINDOW=5 dotnet run      # open the URL it prints
+    cd backend/Api && LEAK_WINDOW=5 dotnet run      # http://localhost:5000
     cd meter && INTERVAL=5 uv run meter.py          # add LEAK=1 to simulate a leak
 
-On PowerShell set variables first, e.g. `$env:INTERVAL=5`.
+With only .NET 9 installed, add `DOTNET_ROLL_FORWARD=Major` before `dotnet`.
 
-Tests: `dotnet run --project backend/Tests`
+## Tests
+    dotnet run --project backend/Tests
+    uv run --with "paho-mqtt>=2.0" tests/integration_test.py   # system must be running
 
-## Settings
-Meter: MQTT_HOST, MQTT_PORT, METER_ID, INTERVAL, LEAK, BUFFER_FILE.
-Backend: MQTT_HOST, MONGO_URL, LEAK_WINDOW. The dashboard shows meter M1.
+## Requirements and results
+| ID | Requirement | Verification | Result |
+|----|-------------|--------------|--------|
+| R1 | Send a reading every minute (configurable) | Default INTERVAL=60 | Run with 5 s interval |
+| R2 | No readings lost in a broker outage | Stop and start the broker | Passed: 7 buffered, then sent |
+| R3 | Reject invalid data | Unit and integration tests | Passed |
+| R4 | Continuous consumption raises a leak alarm | Unit tests, LEAK=1 | Passed |
 
-## Requirements and verification
-| ID | Requirement | How to verify |
-|----|-------------|---------------|
-| R1 | Send a reading every minute | Run without INTERVAL, check log |
-| R2 | No readings lost in a network outage | `docker compose stop mqtt`, wait, start again |
-| R3 | Reject invalid data | Unit tests |
-| R4 | Continuous consumption raises a leak alarm | Unit tests, LEAK=1 |
-
-## Design decisions and limits
+## Design decisions
 - The meter keeps readings on disk until the broker acknowledges them.
-- Duplicates are harmless: meter id plus time is the database key.
-- Local test setup only: no authentication or TLS.
-- The broker does not persist its queue across a broker restart.
+- QoS 1 can deliver twice, so meter id plus time is the database key.
+- The broker persists its queue, so it survives a restart.
+
+## Limits and next steps
+- No authentication or TLS yet (local test only).
+- No alarm when a meter goes silent.
+- Not load tested.
+- No real hardware: an ESP32 with a flow sensor is the next step.

@@ -3,6 +3,6 @@
   <ItemGroup>
     <ProjectReference Include="../Core/Core.csproj" />
     <PackageReference Include="MQTTnet" Version="4.3.7.1207" />
-    <PackageReference Include="MongoDB.Driver" Version="2.28.0" />
+    <PackageReference Include="MongoDB.Driver" Version="3.14.1" />
   </ItemGroup>
 </Project>

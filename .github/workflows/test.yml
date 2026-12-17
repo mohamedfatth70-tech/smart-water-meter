@@ -1,0 +1,19 @@
+name: test
+on: [push]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: dotnet run --project backend/Tests
+      - run: docker compose up -d
+      - run: dotnet build backend/Api
+      - run: pip install "paho-mqtt>=2.0"
+      - name: Integration test
+        run: |
+          dotnet run --project backend/Api --no-build --no-launch-profile --urls http://localhost:5000 > api.log 2>&1 &
+          for i in $(seq 30); do grep -q "Forbundet til MQTT" api.log && break; sleep 2; done
+          python tests/integration_test.py || { cat api.log; exit 1; }
