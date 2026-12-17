@@ -1,6 +1,6 @@
 # Smart water meter (prototype)
 
-A simulated water meter showing the data flow from device to dashboard, including what happens when something fails. Built with AI assistance.
+A simulated water meter showing the data flow from device to dashboard, including what happens when something fails.
 
 ## Architecture
 
