@@ -1,0 +1,27 @@
+<!doctype html><html lang="da"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Vandmåler M1</title>
+<style>
+:root{color-scheme:light dark;--bg:#eef4f5;--ink:#10323d;--water:#087e9b;--alarm:#b3261e}
+@media(prefers-color-scheme:dark){:root{--bg:#0d2229;--ink:#dcecef;--water:#4fc3dd;--alarm:#ff8a80}}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;max-width:40rem;margin:auto;padding:1.5rem}
+#total{font:600 3rem ui-monospace,monospace;border:3px solid;border-radius:.4rem;display:inline-block;padding:0 1rem;letter-spacing:.15em}
+svg{width:100%;height:10rem;border-bottom:2px solid}rect{fill:var(--water)}.alarm{color:var(--alarm);font-weight:700}
+</style>
+<h1>Vandmåler M1</h1><p><span id="total">0000.0</span> liter</p><p id="status">Henter målinger</p>
+<svg id="chart" viewBox="0 0 600 100" preserveAspectRatio="none" role="img" aria-label="Forbrug pr. måling"></svg>
+<p>Seneste 60 målinger.</p>
+<script>
+const $=id=>document.getElementById(id);
+async function update(){
+  try{
+    const res=await fetch('/api/meters/M1'); if(!res.ok) throw 0;
+    const {leak,readings}=await res.json();
+    $('total').textContent=readings.reduce((s,r)=>s+r.liters,0).toFixed(1).padStart(6,'0');
+    const max=Math.max(1,...readings.map(r=>r.liters));
+    $('chart').innerHTML=readings.map((r,i)=>`<rect x="${i*10}" width="8" y="${100-r.liters/max*100}" height="${r.liters/max*100}"/>`).join('');
+    const last=readings.at(-1);
+    $('status').textContent=leak?'Mulig lækage: vandet har løbet uden pause':last?'Sidste måling '+new Date(last.time).toLocaleTimeString('da-DK'):'Ingen målinger endnu. Start måleren.';
+    $('status').className=leak?'alarm':'';
+  }catch{ $('status').textContent='Kan ikke hente data. Tjek at backend og MongoDB kører.'; }
+}
+update(); setInterval(update,5000);
+</script></html>
